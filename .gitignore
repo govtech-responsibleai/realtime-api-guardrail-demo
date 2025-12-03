@@ -1,0 +1,38 @@
+# Node
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# Python
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+.Python
+env/
+venv/
+.env
+.venv
+ENV/
+build/
+dist/
+.eggs/
+*.egg
+.coverage*
+.pytest_cache/
+.nox/
+.tox/
+.mypy_cache/
+.pytype/
+.pyre/
+.ipynb_checkpoints
+
+# macOS
+.DS_Store
+*/.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+._*
+.Spotlight-V100
+.Trashes

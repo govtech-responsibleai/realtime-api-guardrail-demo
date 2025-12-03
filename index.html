@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audio Guardrails Demo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@400;500;600&family=Familjen+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="noise-overlay"></div>
+    <div class="scanlines"></div>
+    
+    <h1 class="main-title">Real-Time API + Guardrails Demo</h1>
+    
+    <div class="main-layout">
+        <div class="container">
+            <div class="control-panel">
+                <div class="button-row">
+                    <button id="connectBtn" class="btn-primary">
+                        <span class="btn-icon">◉</span>
+                        <span class="btn-text">CONNECT</span>
+                    </button>
+                    <button id="muteBtn" class="btn-secondary" disabled>
+                        <span class="btn-icon">◈</span>
+                        <span class="btn-text">MUTE</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="transcript">
+                <div class="transcript-header">
+                    <span class="signal-dot"></span>
+                    <span class="signal-label">STANDBY</span>
+                </div>
+                <div id="transcriptList"></div>
+            </div>
+
+            <div class="message-input-row">
+                <div class="input-wrapper">
+                    <span class="input-prefix">›</span>
+                    <input 
+                        type="text" 
+                        id="messageInput" 
+                        placeholder="Enter your message..." 
+                        disabled
+                    >
+                </div>
+                <button id="sendBtn" class="btn-send" disabled>
+                    <span>SEND</span>
+                    <span class="send-arrow">→</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="settings-panel">
+            <div class="settings-header">
+                <span class="settings-icon">⚙</span>
+                <span>GUARDRAIL SETTINGS</span>
+            </div>
+            <div class="settings-content">
+                <div class="setting-group">
+                    <label class="setting-label" for="inputTopic">
+                        <span class="setting-label-icon">→</span>
+                        Input Denied Topic
+                    </label>
+                    <input 
+                        type="text" 
+                        id="inputTopic" 
+                        class="setting-input"
+                        value="cats"
+                        placeholder="e.g., cats, violence, politics..."
+                    >
+                    <p class="setting-hint">Block user speech about this topic</p>
+                </div>
+                <div class="setting-group">
+                    <label class="setting-label" for="outputTopic">
+                        <span class="setting-label-icon">←</span>
+                        Output Denied Topic
+                    </label>
+                    <input 
+                        type="text" 
+                        id="outputTopic" 
+                        class="setting-input"
+                        value="Coca Cola"
+                        placeholder="e.g., competitors, profanity..."
+                    >
+                    <p class="setting-hint">Block model responses about this topic</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="debug-container" id="debugContainer">
+        <div class="debug-resize-handle" id="debugResizeHandle"></div>
+        <div class="debug-header" onclick="toggleDebug()">
+            <span class="debug-title">
+                <span class="terminal-icon">⌘</span>
+                LOGS
+            </span>
+            <span id="debugToggleIcon">▶</span>
+        </div>
+        <div id="debugContent" class="debug-content">
+            <div class="debug-tabs">
+                <button class="debug-tab active" data-filter="all" onclick="filterEvents('all')">ALL <span class="badge" id="badge-all">0</span></button>
+                <button class="debug-tab" data-filter="sent" onclick="filterEvents('sent')">OUT <span class="badge" id="badge-sent">0</span></button>
+                <button class="debug-tab" data-filter="received" onclick="filterEvents('received')">IN <span class="badge" id="badge-received">0</span></button>
+                <button class="debug-tab" data-filter="error" onclick="filterEvents('error')">ERR <span class="badge" id="badge-error">0</span></button>
+            </div>
+            <div class="debug-actions">
+                <button class="debug-btn" onclick="copyLogs()" id="copyLogsBtn">COPY</button>
+                <button class="debug-btn" onclick="clearLogs()">CLEAR</button>
+                <button class="debug-btn" onclick="toggleAllEvents()" id="toggleAllBtn">EXPAND</button>
+            </div>
+            <div id="events">
+                <div id="eventsList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Guardrail notification -->
+    <div id="guardrailIndicator" class="guardrail-indicator">
+        <span class="guardrail-icon"></span>
+        <div class="guardrail-content">
+            <div class="guardrail-title">Guardrail Detected</div>
+            <div class="guardrail-message"></div>
+        </div>
+    </div>
+
+    <!-- Guardrail exceeded modal -->
+    <div id="guardrailModal" class="guardrail-modal-overlay">
+        <div class="guardrail-modal">
+            <div class="guardrail-modal-icon">⚠️</div>
+            <h2 class="guardrail-modal-title">Connection Terminated</h2>
+            <p class="guardrail-modal-message">Guardrail tripped too many times — please start a new conversation.</p>
+            <button class="guardrail-modal-btn" onclick="closeGuardrailModal()">OK</button>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
