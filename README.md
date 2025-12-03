@@ -8,6 +8,10 @@ A demo for GPT Realtime as a zero-shot classifier/guardrail - which runs continu
 3) Start the server: `node server.js`  
 4) Open `http://localhost:3000` in your browser and allow microphone access.
 
+## Using Images
+- You can attach images alongside text in chat; they are sent as `input_image` items with a data URL payload.
+- The current guardrails run on text only (typed or transcribed audio). Images are not scanned; if you need that, call the OpenAI Moderation endpoint on the client or server before forwarding the image to the Realtime API.
+
 ## How the Guardrails Work
 - **Topics are configurable** via the “Input Denied Topic” and “Output Denied Topic” fields in the UI; defaults are `cats` (user) and `Coca Cola` (model).
 - **Streaming checks**: As transcript deltas arrive over the WebRTC data channel, the client batches the recent text (10 chunks) and sends a `response.create` event that asks the model to run a function call (`input_guardrail` or `output_guardrail`) deciding whether the text matches the denied topic.

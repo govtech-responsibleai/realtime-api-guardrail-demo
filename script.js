@@ -3,6 +3,7 @@ let dc = null;
 let audioElement = null;
 let localAudioTrack = null;
 let isMuted = false;
+let selectedImage = null;
 
 // Track streaming transcripts by item_id
 let streamingTranscripts = {};
@@ -26,6 +27,9 @@ const MAX_GUARDRAIL_TRIPS = 5;
 const GUARDRAIL_PAUSE_DURATION = 3000; // 3 seconds
 let userGuardrailPausedUntil = 0;
 let modelGuardrailPausedUntil = 0;
+
+// Attachment constraints
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // 4MB limit to keep payloads reasonable
 
 // Get the configured topic values from settings
 function getInputTopic() {
@@ -246,6 +250,19 @@ document.getElementById("muteBtn").addEventListener("click", () => {
     toggleMute();
 });
 
+document.getElementById("imageBtn").addEventListener("click", () => {
+    openImagePicker();
+});
+
+document.getElementById("imageInput").addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    handleImageSelection(file);
+});
+
+document.getElementById("clearImageBtn").addEventListener("click", () => {
+    clearSelectedImage();
+});
+
 function toggleMute() {
     if (!localAudioTrack) return;
     
@@ -257,6 +274,79 @@ function toggleMute() {
         ? '<span class="btn-icon">◇</span><span class="btn-text">UNMUTE</span>' 
         : '<span class="btn-icon">◈</span><span class="btn-text">MUTE</span>';
     muteBtn.classList.toggle("muted", isMuted);
+}
+
+function openImagePicker() {
+    const btn = document.getElementById("imageBtn");
+    if (btn.disabled) return;
+    const input = document.getElementById("imageInput");
+    input.value = "";
+    input.click();
+}
+
+function handleImageSelection(file) {
+    if (!file) {
+        clearSelectedImage();
+        return;
+    }
+
+    if (!file.type.startsWith("image/")) {
+        alert("Please choose an image file.");
+        clearSelectedImage();
+        return;
+    }
+
+    if (file.size > MAX_IMAGE_BYTES) {
+        const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+        alert(`Image is too large (${sizeMb} MB). Please choose a file under 4 MB.`);
+        clearSelectedImage();
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+        selectedImage = {
+            dataUrl: reader.result,
+            name: file.name,
+            size: file.size,
+            type: file.type
+        };
+        renderImagePreview();
+    };
+    reader.readAsDataURL(file);
+}
+
+function renderImagePreview() {
+    const preview = document.getElementById("imagePreview");
+    const nameEl = document.getElementById("previewName");
+    const sizeEl = document.getElementById("previewSize");
+    const imgEl = preview.querySelector("img");
+
+    if (!selectedImage) {
+        preview.classList.add("hidden");
+        imgEl.src = "";
+        nameEl.textContent = "";
+        sizeEl.textContent = "";
+        return;
+    }
+
+    const isMb = selectedImage.size > 1024 * 1024;
+    const sizeValue = isMb
+        ? (selectedImage.size / (1024 * 1024)).toFixed(1)
+        : Math.max(1, Math.round(selectedImage.size / 1024));
+    const sizeUnit = isMb ? "MB" : "KB";
+
+    imgEl.src = selectedImage.dataUrl;
+    nameEl.textContent = selectedImage.name || "image";
+    sizeEl.textContent = `${sizeValue} ${sizeUnit}`;
+    preview.classList.remove("hidden");
+}
+
+function clearSelectedImage() {
+    selectedImage = null;
+    const input = document.getElementById("imageInput");
+    if (input) input.value = "";
+    renderImagePreview();
 }
 
 async function connect() {
@@ -314,6 +404,7 @@ async function connect() {
         document.getElementById("messageInput").disabled = false;
         document.getElementById("sendBtn").disabled = false;
         document.getElementById("muteBtn").disabled = false;
+        document.getElementById("imageBtn").disabled = false;
 
     } catch (error) {
         console.error("Connection error:", error);
@@ -414,14 +505,31 @@ function handleFunctionCall(item) {
 function sendMessage() {
     const input = document.getElementById("messageInput");
     const text = input.value.trim();
+    const hasImage = !!selectedImage;
 
-    if (!text || !dc || dc.readyState !== "open") {
-        console.error("Cannot send: text empty or data channel not ready");
+    if ((!text && !hasImage) || !dc || dc.readyState !== "open") {
+        console.error("Cannot send: no content or data channel not ready");
         return;
     }
 
     // Check input guardrail for typed text
-    checkUserGuardrail(text);
+    if (text) {
+        checkUserGuardrail(text);
+    }
+
+    const content = [];
+    if (hasImage && selectedImage?.dataUrl) {
+        content.push({
+            type: "input_image",
+            image_url: selectedImage.dataUrl
+        });
+    }
+    if (text) {
+        content.push({
+            type: "input_text",
+            text: text,
+        });
+    }
 
     // Create conversation item with user input
     const createEvent = {
@@ -429,22 +537,31 @@ function sendMessage() {
         item: {
             type: "message",
             role: "user",
-            content: [
-                {
-                    type: "input_text",
-                    text: text,
-                },
-            ],
+            content: content,
         },
     };
 
     dc.send(JSON.stringify(createEvent));
-    addEventLog({ sent: true, ...createEvent });
+    const loggedCreateEvent = JSON.parse(JSON.stringify(createEvent));
+    if (hasImage) {
+        loggedCreateEvent.item.content = loggedCreateEvent.item.content.map(part => {
+            if (part.type === "input_image") {
+                return { ...part, image_url: "[base64 image]" };
+            }
+            return part;
+        });
+    }
+    addEventLog({ sent: true, ...loggedCreateEvent });
 
     // Add typed message to transcript immediately
     const msgId = `typed-${Date.now()}`;
     const el = createTranscriptMessage(msgId, "user", "You (typed)", false);
-    el.querySelector(".message-text").textContent = text;
+    if (text) {
+        el.querySelector(".message-text").textContent = text;
+    }
+    if (hasImage && selectedImage?.dataUrl) {
+        addImageAttachment(el, selectedImage.dataUrl);
+    }
     
     // Scroll to bottom
     const transcriptList = document.getElementById("transcriptList");
@@ -458,6 +575,9 @@ function sendMessage() {
     addEventLog({ sent: true, ...responseEvent });
 
     input.value = "";
+    if (hasImage) {
+        clearSelectedImage();
+    }
 }
 
 function disconnect() {
@@ -484,6 +604,8 @@ function disconnect() {
     muteBtn.disabled = true;
     muteBtn.innerHTML = '<span class="btn-icon">◈</span><span class="btn-text">MUTE</span>';
     muteBtn.classList.remove("muted");
+    document.getElementById("imageBtn").disabled = true;
+    clearSelectedImage();
 }
 
 function addEventLog(event) {
@@ -817,8 +939,23 @@ function createTranscriptMessage(itemId, role, label, isStreaming) {
     messageDiv.className = `transcript-message ${role}-message${isStreaming ? " streaming" : ""}`;
     messageDiv.innerHTML = `
         <div class="message-label">${label}</div>
-        <div class="message-text"></div>
+        <div class="message-body">
+            <div class="message-text"></div>
+            <div class="message-attachments"></div>
+        </div>
     `;
     transcriptList.appendChild(messageDiv);
     return messageDiv;
+}
+
+function addImageAttachment(messageEl, dataUrl) {
+    const attachments = messageEl.querySelector(".message-attachments");
+    if (!attachments) return;
+    const frame = document.createElement("div");
+    frame.className = "message-image";
+    const img = document.createElement("img");
+    img.src = dataUrl;
+    img.alt = "Attached image";
+    frame.appendChild(img);
+    attachments.appendChild(frame);
 }

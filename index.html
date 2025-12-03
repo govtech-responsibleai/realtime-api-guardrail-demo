@@ -48,10 +48,25 @@
                         disabled
                     >
                 </div>
+                <button id="imageBtn" class="btn-attach" disabled>
+                    <span class="btn-icon">✚</span>
+                    <span class="btn-text">IMAGE</span>
+                </button>
                 <button id="sendBtn" class="btn-send" disabled>
                     <span>SEND</span>
                     <span class="send-arrow">→</span>
                 </button>
+            </div>
+            <input type="file" id="imageInput" accept="image/*" class="hidden-file-input">
+            <div id="imagePreview" class="attachment-preview hidden">
+                <div class="preview-thumb">
+                    <img alt="Selected image preview">
+                </div>
+                <div class="preview-meta">
+                    <div class="preview-name" id="previewName"></div>
+                    <div class="preview-size" id="previewSize"></div>
+                </div>
+                <button id="clearImageBtn" class="clear-attachment-btn" aria-label="Remove selected image">✕</button>
             </div>
         </div>
 
