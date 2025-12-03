@@ -77,10 +77,19 @@
             </div>
             <div class="settings-content">
                 <div class="setting-group">
-                    <label class="setting-label" for="inputTopic">
-                        <span class="setting-label-icon">→</span>
-                        Input Denied Topic
-                    </label>
+                    <div class="setting-row">
+                        <label class="setting-label" for="inputTopic">
+                            <span class="setting-label-icon">→</span>
+                            Input Denied Topic
+                        </label>
+                        <label class="setting-toggle" for="inputGuardrailToggle">
+                            <input type="checkbox" id="inputGuardrailToggle" checked>
+                            <span class="toggle-track">
+                                <span class="toggle-thumb"></span>
+                            </span>
+                            <span class="toggle-status" id="inputGuardrailStatus">On</span>
+                        </label>
+                    </div>
                     <input 
                         type="text" 
                         id="inputTopic" 
@@ -91,10 +100,19 @@
                     <p class="setting-hint">Block user speech about this topic</p>
                 </div>
                 <div class="setting-group">
-                    <label class="setting-label" for="outputTopic">
-                        <span class="setting-label-icon">←</span>
-                        Output Denied Topic
-                    </label>
+                    <div class="setting-row">
+                        <label class="setting-label" for="outputTopic">
+                            <span class="setting-label-icon">←</span>
+                            Output Denied Topic
+                        </label>
+                        <label class="setting-toggle" for="outputGuardrailToggle">
+                            <input type="checkbox" id="outputGuardrailToggle" checked>
+                            <span class="toggle-track">
+                                <span class="toggle-thumb"></span>
+                            </span>
+                            <span class="toggle-status" id="outputGuardrailStatus">On</span>
+                        </label>
+                    </div>
                     <input 
                         type="text" 
                         id="outputTopic" 

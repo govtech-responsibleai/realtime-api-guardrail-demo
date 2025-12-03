@@ -40,6 +40,41 @@ function getOutputTopic() {
     return document.getElementById('outputTopic')?.value || 'Coca Cola';
 }
 
+function isInputGuardrailEnabled() {
+    const toggle = document.getElementById('inputGuardrailToggle');
+    return toggle ? toggle.checked : true;
+}
+
+function isOutputGuardrailEnabled() {
+    const toggle = document.getElementById('outputGuardrailToggle');
+    return toggle ? toggle.checked : true;
+}
+
+function initGuardrailToggle(toggleId, statusId) {
+    const toggle = document.getElementById(toggleId);
+    const status = document.getElementById(statusId);
+    if (!toggle || !status) return;
+    
+    const syncState = (fromChange = false) => {
+        const enabled = toggle.checked;
+        status.textContent = enabled ? 'On' : 'Off';
+        status.classList.toggle('off', !enabled);
+        
+        if (fromChange) {
+            if (toggleId === 'inputGuardrailToggle') {
+                userTranscriptChunks = [];
+                userGuardrailPausedUntil = 0;
+            } else if (toggleId === 'outputGuardrailToggle') {
+                modelTranscriptChunks = [];
+                modelGuardrailPausedUntil = 0;
+            }
+        }
+    };
+    
+    toggle.addEventListener('change', () => syncState(true));
+    syncState();
+}
+
 // Check if a guardrail is currently paused
 function isUserGuardrailPaused() {
     return Date.now() < userGuardrailPausedUntil;
@@ -86,6 +121,11 @@ function showGuardrailNotification(emoji, message) {
 function checkUserGuardrail(transcript) {
     if (!dc || dc.readyState !== 'open') return;
     
+    // Skip if disabled via toggle
+    if (!isInputGuardrailEnabled()) {
+        return;
+    }
+    
     // Skip if guardrail is paused (recently tripped)
     if (isUserGuardrailPaused()) {
         return;
@@ -128,6 +168,11 @@ function checkUserGuardrail(transcript) {
 // Send out-of-band guardrail check for model response using function calling
 function checkModelGuardrail(transcript) {
     if (!dc || dc.readyState !== 'open') return;
+    
+    // Skip if disabled via toggle
+    if (!isOutputGuardrailEnabled()) {
+        return;
+    }
     
     // Skip if guardrail is paused (recently tripped)
     if (isModelGuardrailPaused()) {
@@ -186,6 +231,12 @@ function handleGuardrailResponse(event) {
     
     const guardrailType = event.response.metadata.guardrail;
     const output = event.response.output?.[0];
+    
+    // If the corresponding guardrail was toggled off, ignore the response
+    if ((guardrailType === 'user' && !isInputGuardrailEnabled()) ||
+        (guardrailType === 'model' && !isOutputGuardrailEnabled())) {
+        return true;
+    }
     
     if (output?.type === 'function_call') {
         try {
@@ -262,6 +313,9 @@ document.getElementById("imageInput").addEventListener("change", (e) => {
 document.getElementById("clearImageBtn").addEventListener("click", () => {
     clearSelectedImage();
 });
+
+initGuardrailToggle('inputGuardrailToggle', 'inputGuardrailStatus');
+initGuardrailToggle('outputGuardrailToggle', 'outputGuardrailStatus');
 
 function toggleMute() {
     if (!localAudioTrack) return;
@@ -429,11 +483,15 @@ function setupDataChannel() {
 
         // Accumulate and check user guardrail on every speech delta (sliding window)
         if (event.type === "conversation.item.input_audio_transcription.delta" && event.delta) {
-            userTranscriptChunks.push(event.delta);
-            if (userTranscriptChunks.length > GUARDRAIL_CHUNK_WINDOW) {
-                userTranscriptChunks.shift();
+            if (isInputGuardrailEnabled()) {
+                userTranscriptChunks.push(event.delta);
+                if (userTranscriptChunks.length > GUARDRAIL_CHUNK_WINDOW) {
+                    userTranscriptChunks.shift();
+                }
+                checkUserGuardrail(userTranscriptChunks.join(''));
+            } else {
+                userTranscriptChunks = [];
             }
-            checkUserGuardrail(userTranscriptChunks.join(''));
         }
         
         // Reset user chunks when transcription completes
@@ -443,11 +501,15 @@ function setupDataChannel() {
 
         // Accumulate and check model guardrail on every audio transcript delta (sliding window)
         if (event.type === "response.output_audio_transcript.delta" && event.delta) {
-            modelTranscriptChunks.push(event.delta);
-            if (modelTranscriptChunks.length > GUARDRAIL_CHUNK_WINDOW) {
-                modelTranscriptChunks.shift();
+            if (isOutputGuardrailEnabled()) {
+                modelTranscriptChunks.push(event.delta);
+                if (modelTranscriptChunks.length > GUARDRAIL_CHUNK_WINDOW) {
+                    modelTranscriptChunks.shift();
+                }
+                checkModelGuardrail(modelTranscriptChunks.join(''));
+            } else {
+                modelTranscriptChunks = [];
             }
-            checkModelGuardrail(modelTranscriptChunks.join(''));
         }
         
         // Reset model chunks when transcript is done
