@@ -146,6 +146,10 @@
                 <button class="debug-btn" onclick="copyLogs()" id="copyLogsBtn">COPY</button>
                 <button class="debug-btn" onclick="clearLogs()">CLEAR</button>
                 <button class="debug-btn" onclick="toggleAllEvents()" id="toggleAllBtn">EXPAND</button>
+                <label class="debug-toggle" for="hideDeltaToggle" title="Hide streaming delta noise in the log">
+                    <input type="checkbox" id="hideDeltaToggle" checked>
+                    <span>HIDE DELTA</span>
+                </label>
             </div>
             <div id="events">
                 <div id="eventsList"></div>

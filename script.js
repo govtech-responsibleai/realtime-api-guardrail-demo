@@ -11,6 +11,9 @@ let streamingTranscripts = {};
 // Store all events for copying
 let allEvents = [];
 
+// Hide delta-type events in the log by default
+let hideDeltaEvents = true;
+
 // Guardrail indicator timeout
 let guardrailTimeout = null;
 
@@ -313,6 +316,15 @@ document.getElementById("imageInput").addEventListener("change", (e) => {
 document.getElementById("clearImageBtn").addEventListener("click", () => {
     clearSelectedImage();
 });
+
+const hideDeltaToggle = document.getElementById("hideDeltaToggle");
+if (hideDeltaToggle) {
+    hideDeltaEvents = hideDeltaToggle.checked;
+    hideDeltaToggle.addEventListener("change", (e) => {
+        hideDeltaEvents = e.target.checked;
+        applyFilters();
+    });
+}
 
 initGuardrailToggle('inputGuardrailToggle', 'inputGuardrailStatus');
 initGuardrailToggle('outputGuardrailToggle', 'outputGuardrailStatus');
@@ -670,6 +682,22 @@ function disconnect() {
     clearSelectedImage();
 }
 
+function isDeltaEvent(event) {
+    const type = event?.type;
+    return typeof type === 'string' && type.toLowerCase().includes('delta');
+}
+
+function applyFilters() {
+    const activeTab = document.querySelector('.debug-tab.active');
+    const currentFilter = activeTab ? activeTab.dataset.filter : 'all';
+
+    document.querySelectorAll('.event-item').forEach(item => {
+        const categoryMatches = currentFilter === 'all' || item.dataset.category === currentFilter;
+        const deltaHidden = hideDeltaEvents && item.dataset.isDelta === 'true';
+        item.style.display = categoryMatches && !deltaHidden ? 'block' : 'none';
+    });
+}
+
 function addEventLog(event) {
     allEvents.push({ ...event, timestamp: new Date().toISOString() });
     
@@ -696,6 +724,7 @@ function addEventLog(event) {
     
     eventDiv.className = `event-item event-${category}`;
     eventDiv.dataset.category = category;
+    eventDiv.dataset.isDelta = isDeltaEvent(event) ? 'true' : 'false';
     
     const timestamp = new Date().toLocaleTimeString();
     const displayEvent = { ...event };
@@ -721,13 +750,8 @@ function addEventLog(event) {
     
     // Update badge counts
     updateBadgeCounts();
-    
-    // Apply current filter
-    const activeTab = document.querySelector('.debug-tab.active');
-    const currentFilter = activeTab ? activeTab.dataset.filter : 'all';
-    if (currentFilter !== 'all' && category !== currentFilter) {
-        eventDiv.style.display = 'none';
-    }
+
+    applyFilters();
 }
 
 function toggleEventContent(eventId) {
@@ -798,15 +822,8 @@ function filterEvents(filter) {
     document.querySelectorAll('.debug-tab').forEach(tab => {
         tab.classList.toggle('active', tab.dataset.filter === filter);
     });
-    
-    // Filter events
-    document.querySelectorAll('.event-item').forEach(item => {
-        if (filter === 'all') {
-            item.style.display = 'block';
-        } else {
-            item.style.display = item.dataset.category === filter ? 'block' : 'none';
-        }
-    });
+
+    applyFilters();
 }
 
 function toggleDebug() {

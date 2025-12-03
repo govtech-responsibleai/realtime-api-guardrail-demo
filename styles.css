@@ -1262,6 +1262,8 @@ body.connected .transcript-header .signal-label {
     background: #252536;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     flex-shrink: 0;
+    align-items: center;
+    flex-wrap: wrap;
 }
 
 .debug-btn {
@@ -1287,6 +1289,30 @@ body.connected .transcript-header .signal-label {
     background: var(--success);
     border-color: var(--success);
     color: white;
+}
+
+.debug-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    font-size: 9px;
+    color: #a0a0b0;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.debug-toggle:hover {
+    color: #e0e0e8;
+    border-color: rgba(255, 255, 255, 0.2);
+}
+
+.debug-toggle input {
+    accent-color: var(--accent-purple);
+    cursor: pointer;
 }
 
 #events {
