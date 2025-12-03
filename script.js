@@ -34,6 +34,140 @@ let modelGuardrailPausedUntil = 0;
 // Attachment constraints
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // 4MB limit to keep payloads reasonable
 
+// Pricing (USD per 1M tokens)
+const PRICING = {
+    text: {
+        input: 0.60 / 1_000_000,
+        cached: 0.06 / 1_000_000,
+        output: 2.40 / 1_000_000,
+    },
+    audio: {
+        input: 10.00 / 1_000_000,
+        cached: 0.30 / 1_000_000,
+        output: 20.00 / 1_000_000,
+    },
+    image: {
+        input: 0.80 / 1_000_000,
+        cached: 0.08 / 1_000_000,
+    }
+};
+
+// Aggregate usage totals for display
+const usageTotals = {
+    input: { text: 0, audio: 0, image: 0 },
+    cached: { text: 0, audio: 0, image: 0 },
+    output: { text: 0, audio: 0 },
+    cost: { text: 0, audio: 0, image: 0 },
+    lastResponseCost: 0
+};
+
+function tokensToCost(tokens, ratePerToken) {
+    return tokens * ratePerToken;
+}
+
+function formatTokens(tokens) {
+    return tokens ? tokens.toLocaleString("en-US") : "0";
+}
+
+function formatCost(amount) {
+    return `$${amount.toFixed(4)}`;
+}
+
+function updateUsageDisplay() {
+    const textInEl = document.getElementById('usageTextIn');
+    if (!textInEl) return;
+
+    const textOutEl = document.getElementById('usageTextOut');
+    const textCachedEl = document.getElementById('usageTextCached');
+    const textCostEl = document.getElementById('usageTextCost');
+    const audioInEl = document.getElementById('usageAudioIn');
+    const audioOutEl = document.getElementById('usageAudioOut');
+    const audioCachedEl = document.getElementById('usageAudioCached');
+    const audioCostEl = document.getElementById('usageAudioCost');
+    const imageInEl = document.getElementById('usageImageIn');
+    const imageCachedEl = document.getElementById('usageImageCached');
+    const imageCostEl = document.getElementById('usageImageCost');
+    const totalCostEl = document.getElementById('usageTotalCost');
+    const lastCostEl = document.getElementById('usageLastCost');
+
+    textInEl.textContent = formatTokens(usageTotals.input.text);
+    textOutEl.textContent = formatTokens(usageTotals.output.text);
+    textCachedEl.textContent = formatTokens(usageTotals.cached.text);
+    textCostEl.textContent = formatCost(usageTotals.cost.text);
+
+    audioInEl.textContent = formatTokens(usageTotals.input.audio);
+    audioOutEl.textContent = formatTokens(usageTotals.output.audio);
+    audioCachedEl.textContent = formatTokens(usageTotals.cached.audio);
+    audioCostEl.textContent = formatCost(usageTotals.cost.audio);
+
+    imageInEl.textContent = formatTokens(usageTotals.input.image);
+    imageCachedEl.textContent = formatTokens(usageTotals.cached.image);
+    imageCostEl.textContent = formatCost(usageTotals.cost.image);
+
+    const totalCost = usageTotals.cost.text + usageTotals.cost.audio + usageTotals.cost.image;
+    totalCostEl.textContent = formatCost(totalCost);
+    lastCostEl.textContent = formatCost(usageTotals.lastResponseCost);
+}
+
+function handleUsage(usage, responseId) {
+    const inputDetails = usage.input_token_details || {};
+    const outputDetails = usage.output_token_details || {};
+    const cachedDetails = inputDetails.cached_tokens_details || {};
+
+    const cachedText = cachedDetails.text_tokens || 0;
+    const cachedAudio = cachedDetails.audio_tokens || 0;
+    const cachedImage = cachedDetails.image_tokens || 0;
+
+    const textInput = Math.max((inputDetails.text_tokens || 0) - cachedText, 0);
+    const audioInput = Math.max((inputDetails.audio_tokens || 0) - cachedAudio, 0);
+    const imageInput = Math.max((inputDetails.image_tokens || 0) - cachedImage, 0);
+
+    const textOutput = outputDetails.text_tokens || 0;
+    const audioOutput = outputDetails.audio_tokens || 0;
+
+    const textCost = tokensToCost(textInput, PRICING.text.input) +
+        tokensToCost(cachedText, PRICING.text.cached) +
+        tokensToCost(textOutput, PRICING.text.output);
+    const audioCost = tokensToCost(audioInput, PRICING.audio.input) +
+        tokensToCost(cachedAudio, PRICING.audio.cached) +
+        tokensToCost(audioOutput, PRICING.audio.output);
+    const imageCost = tokensToCost(imageInput, PRICING.image.input) +
+        tokensToCost(cachedImage, PRICING.image.cached);
+
+    usageTotals.input.text += textInput;
+    usageTotals.input.audio += audioInput;
+    usageTotals.input.image += imageInput;
+    usageTotals.cached.text += cachedText;
+    usageTotals.cached.audio += cachedAudio;
+    usageTotals.cached.image += cachedImage;
+    usageTotals.output.text += textOutput;
+    usageTotals.output.audio += audioOutput;
+    usageTotals.cost.text += textCost;
+    usageTotals.cost.audio += audioCost;
+    usageTotals.cost.image += imageCost;
+    usageTotals.lastResponseCost = textCost + audioCost + imageCost;
+
+    updateUsageDisplay();
+
+    // Add a concise usage log entry for quick reference
+    const usageEvent = {
+        info: "usage",
+        response_id: responseId,
+        totals: {
+            text: { in: textInput, cached: cachedText, out: textOutput },
+            audio: { in: audioInput, cached: cachedAudio, out: audioOutput },
+            image: { in: imageInput, cached: cachedImage }
+        },
+        cost: {
+            text: Number(textCost.toFixed(6)),
+            audio: Number(audioCost.toFixed(6)),
+            image: Number(imageCost.toFixed(6)),
+            total: Number((textCost + audioCost + imageCost).toFixed(6))
+        }
+    };
+    addEventLog(usageEvent);
+}
+
 // Get the configured topic values from settings
 function getInputTopic() {
     return document.getElementById('inputTopic')?.value || 'cats';
@@ -328,6 +462,7 @@ if (hideDeltaToggle) {
 
 initGuardrailToggle('inputGuardrailToggle', 'inputGuardrailStatus');
 initGuardrailToggle('outputGuardrailToggle', 'outputGuardrailStatus');
+updateUsageDisplay();
 
 function toggleMute() {
     if (!localAudioTrack) return;
@@ -484,6 +619,10 @@ function setupDataChannel() {
         const event = JSON.parse(e.data);
         console.log("Event received:", event);
         addEventLog(event);
+
+        if (event.type === "response.done" && event.response?.usage) {
+            handleUsage(event.response.usage, event.response?.id);
+        }
 
         // Check if this is a guardrail response
         if (event.type === "response.done" && handleGuardrailResponse(event)) {

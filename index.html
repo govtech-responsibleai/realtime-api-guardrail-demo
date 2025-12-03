@@ -151,6 +151,38 @@
                     <span>HIDE DELTA</span>
                 </label>
             </div>
+            <div class="usage-summary" id="usageSummary">
+                <div class="usage-top">
+                    <span class="usage-top-label">Usage & Cost</span>
+                    <div class="usage-chips">
+                        <span class="usage-chip">Total <span id="usageTotalCost">$0.0000</span></span>
+                        <span class="usage-chip muted">Last <span id="usageLastCost">$0.0000</span></span>
+                    </div>
+                </div>
+                <div class="usage-grid">
+                    <div class="usage-card">
+                        <div class="usage-card-title">Text Tokens</div>
+                        <div class="usage-row"><span>In</span><span id="usageTextIn">0</span></div>
+                        <div class="usage-row"><span>Cached</span><span id="usageTextCached">0</span></div>
+                        <div class="usage-row"><span>Out</span><span id="usageTextOut">0</span></div>
+                        <div class="usage-cost-row"><span>Cost</span><span id="usageTextCost">$0.0000</span></div>
+                    </div>
+                    <div class="usage-card">
+                        <div class="usage-card-title">Audio Tokens</div>
+                        <div class="usage-row"><span>In</span><span id="usageAudioIn">0</span></div>
+                        <div class="usage-row"><span>Cached</span><span id="usageAudioCached">0</span></div>
+                        <div class="usage-row"><span>Out</span><span id="usageAudioOut">0</span></div>
+                        <div class="usage-cost-row"><span>Cost</span><span id="usageAudioCost">$0.0000</span></div>
+                    </div>
+                    <div class="usage-card">
+                        <div class="usage-card-title">Image Tokens</div>
+                        <div class="usage-row"><span>In</span><span id="usageImageIn">0</span></div>
+                        <div class="usage-row"><span>Cached</span><span id="usageImageCached">0</span></div>
+                        <div class="usage-row"><span>Out</span><span>—</span></div>
+                        <div class="usage-cost-row"><span>Cost</span><span id="usageImageCost">$0.0000</span></div>
+                    </div>
+                </div>
+            </div>
             <div id="events">
                 <div id="eventsList"></div>
             </div>
